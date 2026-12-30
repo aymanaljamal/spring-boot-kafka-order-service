@@ -26,6 +26,7 @@ public class OrderService {
 
         // 2. Create Order Event
         OrderCreatedEvent event = new OrderCreatedEvent(
+                null,
                 savedOrder.getId(),
                 savedOrder.getCustomerName(),
                 savedOrder.getTotalAmount(),

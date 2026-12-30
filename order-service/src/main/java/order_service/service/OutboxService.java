@@ -1,19 +1,17 @@
 
 package order_service.service;
 
-import tools.jackson.core.JacksonException;
-import tools.jackson.databind.ObjectMapper;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import lombok.RequiredArgsConstructor;
-
 import order_service.entity.OutboxEvent;
 import order_service.enums.EventType;
 import order_service.kafka.event.OrderCreatedEvent;
 import order_service.outbox.enums.OutboxStatus;
 import order_service.repository.OutboxRepository;
-
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 
 @Service
 @RequiredArgsConstructor
@@ -26,20 +24,32 @@ public class OutboxService {
     public void saveEvent(OrderCreatedEvent event) {
 
         try {
-            // 1. Convert Java Event to JSON
-            String payload = objectMapper.writeValueAsString(event);
-
-            // 2. Create Outbox Event
+            // 1. Create Outbox Event with temporary payload
             OutboxEvent outboxEvent = OutboxEvent.builder()
                     .aggregateId(event.orderId())
                     .eventType(EventType.ORDER_CREATED)
-                    .payload(payload)
+                    .payload("{}")
                     .status(OutboxStatus.PENDING)
                     .retryCount(0)
                     .build();
 
-            // 3. Save Event in MySQL
-            outboxRepository.save(outboxEvent);
+            // 2. Save and generate Outbox ID
+            outboxEvent = outboxRepository.saveAndFlush(outboxEvent);
+
+            // 3. Create Event with generated eventId
+            OrderCreatedEvent eventWithId = new OrderCreatedEvent(
+                    outboxEvent.getId(),
+                    event.orderId(),
+                    event.customerName(),
+                    event.totalAmount(),
+                    event.createdAt()
+            );
+
+            // 4. Serialize Event to JSON
+            String payload = objectMapper.writeValueAsString(eventWithId);
+
+            // 5. Update Outbox payload
+            outboxEvent.setPayload(payload);
 
         } catch (JacksonException exception) {
 
