@@ -1,326 +1,294 @@
-# Spring Boot Kafka Order Service
+<div align="center">
 
-A hands-on project for learning **Apache Kafka**, **Event-Driven Architecture**, and reliable event-driven communication using **Java 21, Spring Boot 4, MySQL, and Docker**.
+# 📦 Spring Boot Kafka Order Service
 
-This project simulates an order management service that persists orders in MySQL and publishes domain events to Apache Kafka using the **Transactional Outbox Pattern**.
+**Reliable event-driven communication with the Transactional Outbox Pattern, retries, DLT, idempotency and manual replay.**
 
-It also demonstrates reliable message consumption through retry mechanisms, Dead Letter Topics (DLT), idempotent processing, and manual message replay.
+![Java](https://img.shields.io/badge/Java-21-ED8B00?style=for-the-badge&logo=openjdk&logoColor=white)
+![Spring Boot](https://img.shields.io/badge/Spring_Boot-4-6DB33F?style=for-the-badge&logo=springboot&logoColor=white)
+![Apache Kafka](https://img.shields.io/badge/Apache_Kafka-4-231F20?style=for-the-badge&logo=apachekafka&logoColor=white)
+![MySQL](https://img.shields.io/badge/MySQL-8-4479A1?style=for-the-badge&logo=mysql&logoColor=white)
+![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?style=for-the-badge&logo=docker&logoColor=white)
 
-## Tech Stack
+![Status](https://img.shields.io/badge/status-in_progress-yellow?style=flat-square)
 
-- Java 21
-- Spring Boot 4
-- Spring for Apache Kafka
-- Spring Data JPA
-- MySQL 8
-- Apache Kafka 4
-- Docker & Docker Compose
-- Maven
-- Lombok
-- Jackson
+[Overview](#-overview) •
+[Architecture](#-architecture) •
+[Features](#-features) •
+[Workflows](#-workflows) •
+[Getting Started](#-getting-started) •
+[API](#-rest-api) •
+[Roadmap](#-learning-roadmap)
 
-## Project Architecture
+</div>
 
-The application uses the **Transactional Outbox Pattern** to ensure that order creation and event persistence happen within the same database transaction.
+---
 
-### UML Sequence Diagram
+## 🎯 Overview
 
-The following diagram illustrates the complete event-processing lifecycle, including order creation, outbox publishing, Kafka consumption, retries, DLT handling, and manual message replay.
+This project simulates an **order management service** that persists orders in MySQL and publishes domain events to Apache Kafka using the **Transactional Outbox Pattern**.
+
+It is also a hands-on learning journey through Kafka fundamentals: partitions, message keys, consumer groups, offset management and distributed event-driven systems.
+
+| 🛡️ Reliable Publishing | 🔁 Fault Tolerance | 🧩 Safe Reprocessing |
+|:---:|:---:|:---:|
+| Transactional Outbox | Retries + Dead Letter Topic | Idempotency + Manual Replay |
+
+---
+
+## 🧰 Tech Stack
+
+| Layer | Technologies |
+|---|---|
+| **Language & Framework** | Java 21, Spring Boot 4 |
+| **Messaging** | Apache Kafka 4, Spring for Apache Kafka |
+| **Persistence** | MySQL 8, Spring Data JPA |
+| **Infrastructure** | Docker, Docker Compose |
+| **Tooling** | Maven, Lombok, Jackson |
+
+---
+
+## 📐 Architecture
+
+Order creation and event persistence happen within **the same database transaction**.
+
+### End-to-End Sequence
+
+Order creation, outbox publishing, consumption, retries, DLT handling and manual replay.
 
 ![Kafka Order Service UML Sequence Diagram](https://raw.githubusercontent.com/aymanaljamal/spring-boot-kafka-order-service/main/order-service/UML/jHhPRjj8yjs0_w7XUR4nZaQIRs4T32MHYJQovR6KVJ8meCcsnJL5QdZusCN--rQVhEwc53kBTO0uxAwhgwhhwlnULc5HrQjqTsTtftnAidLOX2jo7qPFZqLUP_4eJ_E2_1Bm7mmIquUmJgiWpwhhS4N9tfm-vfHyd-njW9AKka7.png)
 
-## Current Features
+### Multiple Consumer Groups
 
-### 1. Order Management
+![Kafka Multiple Consumer Groups UML Diagram](https://raw.githubusercontent.com/aymanaljamal/spring-boot-kafka-order-service/main/order-service/UML/XLNHRjem57ttLronru4QfqWR4bLJ1DCqbIAnnxwuYG6hmSviXwxx-bt7Jg31Ilj2oJdtt7FClJ6vDvPfMnzBOeKjEVnYkrS6OtYiIoigVB1GqjH7hk67LdLb266rLR8-ld1D3gBWi5FAlgY_nBmAMJ7DZc3udvhBd3zoOzYUPwN.png)
 
-- Create orders through REST APIs.
-- Retrieve and persist orders using Spring Data JPA.
-- Store order information in MySQL.
-- Automatically assign order status and creation timestamp.
-- Generate an event whenever a new order is created.
+- One topic can serve multiple consumer groups, and each consumes it independently.
+- Each group maintains its own committed offsets.
+- Consumers within the same group share partitions.
+- Ordering is guaranteed within a partition, not across the whole topic.
 
-### 2. Apache Kafka
+> [!NOTE]
+> This diagram is conceptual. The additional consumer groups are not necessarily separate running microservices in the current application.
 
-- Configure Kafka using Spring for Apache Kafka.
-- Automatically declare the `order-created` topic.
-- Publish JSON event messages to Kafka.
-- Use order IDs as Kafka message keys.
-- Experiment with Kafka topics, partitions, and message ordering.
-- Send and consume messages using Kafka CLI tools.
-- Consume events using Spring Kafka listeners.
+---
 
-### 3. Transactional Outbox Pattern
+## ✨ Features
 
-- Persist order records and outbox events within a single database transaction.
-- Store event payloads as JSON in the `outbox_events` table.
-- Implement an independent scheduled Outbox Publisher.
-- Claim pending events using database locking.
-- Use `FOR UPDATE SKIP LOCKED` to support concurrent event claiming.
-- Track event publishing status:
-  - `PENDING`
-  - `PROCESSING`
-  - `PUBLISHED`
-  - `FAILED`
-- Implement retry handling with exponential backoff.
-- Recover events with expired processing locks.
-- Verify successful event delivery using Kafka Console Consumer.
+### 🛒 Order Management
+- Create orders through a REST API.
+- Persist and retrieve orders with Spring Data JPA and MySQL.
+- Assign order status and creation timestamp automatically.
+- Generate an event for every new order.
 
-### 4. Consumer Error Handling & Retries
+### 📨 Apache Kafka
+- Spring Kafka configuration with automatic declaration of the `order-created` topic.
+- JSON events published with the **order ID as the message key**.
+- Events consumed with Spring Kafka listeners.
+- Experiments with topics, partitions and keys through the Kafka CLI.
 
-- Handle message processing failures using Spring Kafka.
-- Configure automatic retry with `DefaultErrorHandler`.
-- Use `FixedBackOff` for retry attempts.
-- Forward messages that exceed the retry limit to a Dead Letter Topic.
-- Preserve original message metadata and exception information in Kafka headers.
+### 📤 Transactional Outbox
+- Order and outbox event saved in a single transaction, with JSON payloads in `outbox_events`.
+- Independent scheduled publisher.
+- Concurrent event claiming with `FOR UPDATE SKIP LOCKED`.
+- Status tracking: `PENDING` → `PROCESSING` → `PUBLISHED` / `FAILED`.
+- Retries with exponential backoff and recovery of expired processing locks.
+- Delivery verified with the Kafka Console Consumer.
 
-### 5. Dead Letter Topic (DLT)
+### 🔁 Error Handling & Dead Letter Topic
+- Automatic retries using `DefaultErrorHandler` and `FixedBackOff`.
+- Exhausted messages forwarded to `order-created.DLT`.
+- Original metadata and exception details preserved in Kafka headers.
+- Dedicated DLT consumer for inspection.
+- Handles invalid JSON and deserialization failures.
 
-- Configure a Dead Letter Topic for failed messages.
-- Automatically publish messages that cannot be processed to `order-created.DLT`.
-- Implement a dedicated DLT Consumer.
-- Inspect failed messages and their original Kafka metadata.
-- Handle invalid JSON messages and deserialization failures.
+### 🔐 Idempotent Processing
+- Processed event IDs tracked in the `processed_events` table.
+- Uniqueness enforced by a database constraint.
+- Duplicates from retries or replay do not repeat business processing.
 
-### 6. Idempotent Message Processing
+### ⏪ Manual DLT Replay
+- REST API to republish selected DLT messages to their original topic.
+- Original payload preserved.
+- Returns the destination topic, partition and offset.
 
-- Implement an idempotency mechanism using a `processed_events` database table.
-- Track processed event IDs.
-- Enforce event ID uniqueness using a database constraint.
-- Prevent duplicate events from being processed more than once.
-- Safely handle duplicate messages during retries and manual replay.
+---
 
-### 7. Manual DLT Message Replay
+## 🔄 Workflows
 
-- Implement a REST API for manually replaying failed messages.
-- Republish selected DLT messages to their original Kafka topic.
-- Preserve the original event payload.
-- Return replay information, including the destination topic, partition, and offset.
-- Use idempotent processing to prevent duplicate business operations during replay.
+### Transactional Outbox
 
-## Kafka Configuration
+1. The client sends a request to create an order.
+2. The order and its outbox event are saved in one transaction.
+3. The publisher periodically claims available events and marks them `PROCESSING`.
+4. The payload is sent to Kafka.
+5. On success the event becomes `PUBLISHED`; on failure it is scheduled for retry.
 
-The `order-created` topic is configured with:
+```mermaid
+stateDiagram-v2
+    [*] --> PENDING
+    PENDING --> PROCESSING: claimed
+    PROCESSING --> PUBLISHED: sent
+    PROCESSING --> PENDING: retry / lock expired
+    PROCESSING --> FAILED: retries exhausted
+    PUBLISHED --> [*]
+    FAILED --> [*]
+```
+
+### Consumer Processing
+
+```mermaid
+flowchart TD
+    A([Kafka Message]) --> B{Already processed?}
+    B -- Yes --> C([Ignore])
+    B -- No --> D[Process event]
+    D --> E{Success?}
+    E -- Yes --> F([Record event ID])
+    E -- No --> G{Retries left?}
+    G -- Yes --> B
+    G -- No --> H[Dead Letter Topic]
+    H --> I[Manual replay]
+    I --> A
+```
+
+---
+
+## ⚙️ Kafka Configuration
 
 | Property | Value |
 |---|---|
 | Topic | `order-created` |
+| Dead Letter Topic | `order-created.DLT` |
 | Partitions | 3 |
 | Replication Factor | 1 |
+| Min In-Sync Replicas | 1 |
 | Broker | Local Docker container |
 
-Messages with the same key are routed to the same partition under the default partitioning strategy, preserving their relative order within that partition.
+**Keys and partitioning:** messages with the same key go to the same partition, as long as the partition count and partitioning strategy stay unchanged. This preserves the relative order of events for one order.
 
-The Dead Letter Topic is:
+### Consumer Groups
 
-`order-created.DLT`
+| Consumer Group | Responsibility |
+|---|---|
+| `order-service-group` | Order processing |
+| `notification-service-group` | Notifications |
+| `analytics-service-group` | Order analytics |
 
-## Transactional Outbox Workflow
+**Concepts covered:** partition assignment, rebalancing, scaling limits, offset commits, consumer lag, auto commit vs. container-managed commit, and acknowledgment modes.
 
-1. The client sends a request to create an order.
-2. The application saves the order in MySQL.
-3. The application creates an outbox event within the same transaction.
-4. The Outbox Publisher periodically retrieves available events.
-5. The event is claimed and marked as `PROCESSING`.
-6. The publisher sends the event payload to Kafka.
-7. After successful delivery, the event is marked as `PUBLISHED`.
-8. If publishing fails, the event is scheduled for retry.
-9. Expired processing locks are recovered to prevent events from remaining stuck.
+---
 
-### Outbox Event Lifecycle
-
-```text
-PENDING
-   |
-   v
-PROCESSING
-   |
-   +------> PUBLISHED
-   |
-   +------> PENDING (Retry)
-                  |
-                  v
-                FAILED
-```
-
-## Kafka Consumer Workflow
-
-1. The Kafka Consumer receives an `OrderCreatedEvent`.
-2. The application checks whether the event ID has already been processed.
-3. If the event is new, the application processes it.
-4. The event ID is recorded in the `processed_events` table.
-5. If processing fails, Spring Kafka retries the message.
-6. If all retry attempts fail, the message is forwarded to the DLT.
-7. The DLT Consumer can inspect the failed message.
-8. An authorized manual replay request can republish the message.
-9. Idempotency prevents duplicate business processing.
-
-### Message Processing Lifecycle
-
-```text
-       Kafka Message
-             |
-             v
-      Idempotency Check
-             |
-       +-----+-----+
-       |           |
-   Duplicate      New Event
-       |           |
-       v           v
-    Ignore      Process Event
-                   |
-             +-----+-----+
-             |           |
-         Success       Failure
-             |           |
-             v           v
-         Completed      Retry
-                         |
-                   +-----+-----+
-                   |           |
-               Success     Retries Exhausted
-                   |           |
-                   v           v
-               Completed      DLT
-                               |
-                               v
-                         Manual Replay
-                               |
-                               v
-                         Idempotency Check
-```
-
-## Getting Started
+## 🚀 Getting Started
 
 ### Prerequisites
+Java 21 · Maven · Docker Desktop · MySQL Server 8
 
-- Java 21
-- Maven
-- Docker Desktop
-- MySQL Server 8
-
-### 1. Clone the Repository
+**1. Clone the repository**
 
 ```bash
 git clone https://github.com/aymanaljamal/spring-boot-kafka-order-service.git
-
 cd spring-boot-kafka-order-service
 ```
 
-### 2. Configure MySQL
-
-Create the database:
+**2. Create the database**
 
 ```sql
 CREATE DATABASE order_db;
 ```
 
-Configure your local database credentials in `application.yml`.
+Then set your local credentials in `application.yml`.
 
-**Important:** Do not commit real database credentials to GitHub.
+> [!WARNING]
+> Never commit real database credentials to GitHub.
 
-### 3. Start Kafka
-
-From the project root:
+**3. Start Kafka**
 
 ```bash
 docker compose -f infrastructure/docker-compose.yml up -d
-```
-
-Check the running containers:
-
-```bash
 docker ps
 ```
 
-### 4. Run the Spring Boot Application
-
-Using Maven Wrapper:
+**4. Run the application**
 
 ```bash
+# Linux / macOS
 ./mvnw spring-boot:run
-```
 
-On Windows:
-
-```powershell
+# Windows (PowerShell)
 .\mvnw.cmd spring-boot:run
 ```
 
-The application runs at:
+The application runs at `http://localhost:8080`.
 
-```text
-http://localhost:8080
-```
+---
 
-## REST API
+## 🔌 REST API
 
 ### Create an Order
 
-**Endpoint:**
-
 ```http
 POST /api/orders
-```
+Content-Type: application/json
 
-**Request Body:**
-
-```json
 {
   "customerName": "Ayman",
   "totalAmount": 250.00
 }
 ```
 
-The application creates an order and its corresponding outbox event within the same database transaction.
-
 ### Manual DLT Replay
 
-The project also provides a REST API for manually replaying failed messages from the Dead Letter Topic.
+See `DltReplayController` and `DltReplayService` for the endpoint and request structure.
 
-See `DltReplayController` and `DltReplayService` for the replay endpoint and request structure.
+---
 
-## Kafka CLI Experiments
+## 🧪 Testing & Experiments
 
-The following commands can be executed inside the Kafka Docker container.
+Hands-on experiments cover order persistence, outbox publishing, consumption, retries, invalid JSON, DLT publishing and inspection, manual replay, duplicate detection, partitions and keys, consumer groups, offsets and lag.
 
-### List Topics
-
-```bash
-/opt/kafka/bin/kafka-topics.sh \
-  --list \
-  --bootstrap-server localhost:9092
+```text
+Duplicate event ignored: 2
 ```
 
-### Describe Topic
+> [!IMPORTANT]
+> Idempotent consumption protects against duplicate business effects only when the business changes and the processed-event record are committed **in the same database transaction**. It does not give end-to-end exactly-once processing across the database and broker.
+
+<details>
+<summary><b>🖥️ Kafka CLI commands (click to expand)</b></summary>
+
+<br>
+
+Open a shell inside the container:
 
 ```bash
-/opt/kafka/bin/kafka-topics.sh \
-  --describe \
-  --topic order-created \
-  --bootstrap-server localhost:9092
+docker exec -it kafka-learning bash
 ```
 
-### Start a Consumer
+**Topics**
 
 ```bash
-/opt/kafka/bin/kafka-console-consumer.sh \
-  --topic order-created \
-  --bootstrap-server localhost:9092 \
-  --from-beginning
+/opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --list
+/opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --describe --topic order-created
 ```
 
-### Start a Producer with Message Keys
+**Consumer groups, offsets and lag**
 
 ```bash
-/opt/kafka/bin/kafka-console-producer.sh \
-  --topic order-created \
-  --bootstrap-server localhost:9092 \
-  --property parse.key=true \
-  --property key.separator=:
+/opt/kafka/bin/kafka-consumer-groups.sh --bootstrap-server localhost:9092 --list
+/opt/kafka/bin/kafka-consumer-groups.sh --bootstrap-server localhost:9092 --describe --group order-service-group
 ```
 
-Example messages:
+**Consumer**
+
+```bash
+/opt/kafka/bin/kafka-console-consumer.sh --bootstrap-server localhost:9092 --topic order-created --from-beginning
+```
+
+**Producer with keys**
+
+```bash
+/opt/kafka/bin/kafka-console-producer.sh --bootstrap-server localhost:9092 --topic order-created \
+  --property parse.key=true --property key.separator=:
+```
 
 ```text
 1:Order A
@@ -329,88 +297,44 @@ Example messages:
 3:Order D
 ```
 
-## Testing & Experiments
-
-The project includes practical experiments covering:
-
-- Order creation and event persistence.
-- Outbox event publishing.
-- Kafka message consumption.
-- Consumer retry behavior.
-- Invalid JSON message handling.
-- Dead Letter Topic publishing.
-- DLT message inspection.
-- Manual DLT message replay.
-- Duplicate event detection through idempotency.
-
-Example duplicate event handling:
-
-```text
-Duplicate event ignored: 2
-```
-
-This demonstrates that replaying an already processed event does not repeat its business processing.
-
-**Note:** Idempotent consumption protects against duplicate business effects. It does not mean Kafka provides end-to-end exactly-once processing across the database and broker.
-
-## Learning Roadmap
-
-### Kafka Fundamentals
-
-- [x] Kafka setup with Docker
-- [x] Topic creation and inspection
-- [x] Console Producer and Consumer
-- [x] Message keys and partition basics
-- [ ] Consumer Groups
-- [ ] Offsets and consumer behavior
-
-### Spring Kafka
-
-- [x] Spring Kafka Producer
-- [x] Spring Kafka Consumer
-- [x] JSON event serialization
-- [x] Consumer error handling and retries
-- [x] Dead Letter Topics (DLT)
-- [ ] Manual acknowledgment
-- [ ] Kafka transactions
-
-### Reliability & Event-Driven Architecture
-
-- [x] Transactional Outbox Pattern
-- [x] Outbox event locking and recovery
-- [x] Outbox publishing retries
-- [x] Idempotent message processing
-- [x] Manual DLT message replay
-- [ ] Schema Registry and Avro
-- [ ] Kafka Streams
-- [ ] Monitoring and security
-
-## Project Status
-
-**In Progress**
-
-The project is being developed incrementally as a practical learning journey through Apache Kafka and event-driven microservices architecture.
-
-The current implementation includes:
-
-- Order REST API.
-- Kafka Producer and Consumer.
-- Transactional Outbox Pattern.
-- Database-based event locking and recovery.
-- Consumer retry and error handling.
-- Dead Letter Topic (DLT).
-- Idempotent event processing.
-- Manual DLT message replay.
-
-Future improvements will focus on advanced Kafka concepts, monitoring, security, and distributed system reliability.
-
-## Author
-
-**Ayman Al-Jamal**
-
-- GitHub: [@aymanaljamal](https://github.com/aymanaljamal)
-- LinkedIn: [Ayman Al-Jamal](https://www.linkedin.com/in/ayman-jamal-0a8416332)
+</details>
 
 ---
 
-*Built as a hands-on learning project to explore reliable event-driven systems with Spring Boot and Apache Kafka.*
+## 📚 Learning Roadmap
+
+| ✅ Kafka Fundamentals | ✅ Spring Kafka | ✅ Reliability |
+|---|---|---|
+| Docker setup | Producer & Consumer | Transactional Outbox |
+| Topics & Console tools | JSON serialization | Event locking & recovery |
+| Partitions & keys | Retries & error handling | Publishing retries |
+| Consumer groups & rebalancing | Dead Letter Topics | Idempotent processing |
+| Offsets & consumer lag | Container-managed commit | Manual DLT replay |
+| Partition assignment | Acknowledgment modes (concept) | |
+
+### ⏭️ Up Next
+
+- [ ] Manual acknowledgment implementation
+- [ ] Kafka transactions
+- [ ] Advanced serialization strategies
+- [ ] Schema Registry and Avro
+- [ ] Kafka Streams
+- [ ] Monitoring and observability
+- [ ] Kafka security
+
+---
+
+<div align="center">
+
+## 👤 Author
+
+**Ayman Al-Jamal**
+
+[![GitHub](https://img.shields.io/badge/GitHub-aymanaljamal-181717?style=for-the-badge&logo=github)](https://github.com/aymanaljamal)
+[![LinkedIn](https://img.shields.io/badge/LinkedIn-Ayman_Al--Jamal-0A66C2?style=for-the-badge)](https://www.linkedin.com/in/ayman-jamal-0a8416332)
+
+*Built as a hands-on project to explore reliable event-driven systems with Spring Boot and Apache Kafka.*
+
+⭐ **If you find this project useful, consider giving it a star!**
+
+</div>
